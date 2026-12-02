@@ -1,7 +1,7 @@
 use crate::backend::events::Event;
 use crate::game_scenes::base::SceneSwitch;
 use crate::game_scenes::home_terminal::commands::compile_command::compile_cmd;
-use crate::game_state::{with_game_state, with_game_state_mut};
+use crate::game_state::{GameState, Resources, with_game_state, with_game_state_mut};
 use crate::widgets::terminal::{ChainCmd, ParagraphCmd, RunningCommand};
 use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
@@ -42,6 +42,44 @@ fn run_cmd_without_auto_compile() -> Box<dyn RunningCommand<SceneSwitch>> {
     }
 }
 
+fn post_run_info_text<'a>(resource_gain: &Resources, game_state: &GameState) -> Text<'a> {
+    fn format_number<T>(n: T) -> String
+    where
+        T: PartialOrd + From<u32> + ToString + std::fmt::LowerExp,
+    {
+        if n < T::from(1_000_000) {
+            n.to_string()
+        } else {
+            format!("{n:e}")
+        }
+    }
+    let mut lines = Vec::new();
+    lines.push(format!("Gained {}", resource_gain.fmt_oneline()));
+    if let Some(Ok(program)) = &game_state.compiled_program {
+        let instructions: u64 = program.instruction_counts.iter().flatten().sum();
+        lines.push(format!(
+            "\nInstructions executed: {}",
+            format_number(instructions)
+        ));
+        if game_state.upgrades.unlock_sleep.value() {
+            let sleep_sum: f64 = program.sleep_calls.iter().sum();
+            lines.push(format!("\nTotal sleep: {}s", format_number(sleep_sum)));
+        }
+        if game_state.upgrades.unlock_print.value() {
+            lines.push(format!(
+                "\nLongest print: {} chars",
+                format_number(program.print_len.unwrap_or(0.)),
+            ));
+        }
+        if game_state.upgrades.unlock_brk.value() {
+            // The instruction counts are split once per brk call.
+            let brk_count = program.instruction_counts.len().saturating_sub(1) as u64;
+            lines.push(format!("\nBreakpoints hit: {}", format_number(brk_count)));
+        }
+    }
+    Text::from_iter(lines)
+}
+
 fn run_cmd_inner() -> Box<dyn RunningCommand<SceneSwitch>> {
     let program_stats = with_game_state_mut(|game_state| game_state.get_or_compute_program_stats());
     if let Some((resource_gain, execution_time)) = program_stats {
@@ -56,27 +94,7 @@ fn run_cmd_inner() -> Box<dyn RunningCommand<SceneSwitch>> {
                 }
                 with_game_state_mut(|game_state| {
                     game_state.current_resources += resource_gain.clone();
-                    let mut text = format!("Gained {}", resource_gain.fmt_oneline());
-                    if let Some(Ok(program)) = &game_state.compiled_program {
-                        let instructions: u64 = program.instruction_counts.iter().flatten().sum();
-                        text += &format!("\nInstructions executed: {instructions}");
-                        if game_state.upgrades.unlock_sleep.value() {
-                            let sleep_sum: f64 = program.sleep_calls.iter().sum();
-                            text += &format!("\nTotal sleep: {sleep_sum}s");
-                        }
-                        if game_state.upgrades.unlock_print.value() {
-                            text += &format!(
-                                "\nLongest print: {} chars",
-                                program.print_len.unwrap_or(0.)
-                            );
-                        }
-                        if game_state.upgrades.unlock_brk.value() {
-                            // The instruction counts are split once per brk call.
-                            let brk_count = program.instruction_counts.len().saturating_sub(1);
-                            text += &format!("\nBreakpoints hit: {brk_count}");
-                        }
-                    }
-                    let text = Text::from(text);
+                    let text = post_run_info_text(&resource_gain, game_state);
                     Box::new(ParagraphCmd::new(Paragraph::new(text)))
                 })
             }),

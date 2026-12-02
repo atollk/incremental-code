@@ -22,6 +22,7 @@ impl AppStartScene {
         if let Err(e) = load_settings() {
             log::error!("{e}");
         }
+        with_game_state_mut(|game_state| game_state.on_upgrades_commit());
         let won = with_game_state_mut(|game_state| game_state.upgrades.win_condition.value());
         with_auto_saver_mut(|auto_saver| auto_saver.start(Duration::from_secs(60)));
         let scene: Box<dyn Scene> = if won {

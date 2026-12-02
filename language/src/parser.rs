@@ -413,6 +413,8 @@ where
 fn parse<'a>(src: &'a str) -> Result<NotPythonStmt, Vec<Rich<'a, NotPythonLangToken>>> {
     let tokens: Vec<_> = NotPythonLangToken::lexer(src)
         .spanned()
+        // Comments are ignored by the parser; the newline that ends a comment line is kept.
+        .filter(|(tok, _)| !matches!(tok, Ok(NotPythonLangToken::Comment)))
         // Convert logos errors into tokens. We want parsing to be recoverable and not fail at the lexing stage, so
         // we have a dedicated `Token::Error` variant that represents a token error that was previously encountered
         .map(|(tok, span)| match tok {
@@ -477,6 +479,15 @@ mod tests {
     fn eoi_accepted_as_line_terminator() {
         // No trailing newline — EOI satisfies the line_end rule.
         assert_eq!(stmts("pass;"), vec![NotPythonStmt::Pass]);
+    }
+
+    #[test]
+    fn comments_are_ignored() {
+        assert_eq!(
+            stmts("# first\npass; # trailing\n# between\nbreak;\n"),
+            vec![NotPythonStmt::Pass, NotPythonStmt::Break]
+        );
+        assert_eq!(stmts("pass; # no newline"), vec![NotPythonStmt::Pass]);
     }
 
     #[test]

@@ -94,6 +94,7 @@ fn get_docs_lines() -> Vec<Line<'static>> {
     ln!("  Simple statements end with ;");
     ln!("  Block headers (if, loop, def) end with :");
     ln!("  Blocks close with end");
+    ln!("  # starts a comment that runs to the end of the line");
     ln!();
     ln!("RESOURCES");
     ln!(format!(
@@ -213,7 +214,15 @@ fn get_docs_lines() -> Vec<Line<'static>> {
         ln!("BUILT-IN: brk");
         ln!("  brk()");
         ln!("  Triggers a breakpoint, slowing down execution.");
-        ln!("  Earns diamond each time a breakpoint is hit.");
+        ln!("  Earns diamond, but only if the run also earned bronze,");
+        ln!("  silver and gold. Diamond =");
+        ln!("    log2(smallest of bronze, silver, gold)");
+        ln!("    x number of brk calls");
+        ln!("    x for each brk: the share of all instructions");
+        ln!("      that run after it (late brks are worth more)");
+        ln!("  multiplied by the Diamond per brk upgrade.");
+        ln!("  If any of the three is 2 or less, the log2 is 0 and");
+        ln!("  no diamond is earned.");
     }
 
     if bronze_n {
@@ -237,10 +246,7 @@ struct DocsCommand {
 
 impl DocsCommand {
     fn new(height: u16) -> DocsCommand {
-        let mut lines = get_docs_lines();
-        if lines.len() >= height as usize {
-            lines.push(Line::from("[Up/Down] scroll   [Enter/Esc] close"));
-        }
+        let lines = get_docs_lines();
         DocsCommand {
             scroll_y: Cell::new(0),
             exit: false,
@@ -248,12 +254,16 @@ impl DocsCommand {
             height,
         }
     }
+
+    fn needs_scroll(&self) -> bool {
+        self.lines.len() >= self.height as usize
+    }
 }
 
 impl RunningCommand<SceneSwitch> for DocsCommand {
     fn is_done(&self) -> bool {
         // Everything fits on screen: nothing to scroll, so don't wait for input.
-        self.exit || self.lines.len() < self.height as usize
+        self.exit || !self.needs_scroll()
     }
 
     fn update(&mut self, events: &[Event], _time_delta: Duration) {
@@ -279,21 +289,38 @@ impl RunningCommand<SceneSwitch> for DocsCommand {
     }
 
     fn render(&self, area: Rect, buf: &mut Buffer) {
+        // When scrolling is needed, the last row is reserved for the pinned hint.
+        let (content_area, hint_area) = if self.needs_scroll() && area.height > 1 {
+            let content = Rect::new(area.x, area.y, area.width, area.height - 1);
+            let hint = Rect::new(area.x, area.y + area.height - 1, area.width, 1);
+            (content, Some(hint))
+        } else {
+            (area, None)
+        };
+
         // Clip scroll_y
         while let y = self.scroll_y.get()
-            && y + area.height > self.lines.len() as u16
+            && y + content_area.height > self.lines.len() as u16
             && y > 0
         {
             self.scroll_y.set(self.scroll_y.get() - 1);
         }
 
         let y = self.scroll_y.get() as usize;
-        let sub_lines = self.lines[y..y + area.height as usize].to_vec();
-        Text::from(sub_lines).render(area, buf);
+        let end = min(y + content_area.height as usize, self.lines.len());
+        let sub_lines = self.lines[y..end].to_vec();
+        Text::from(sub_lines).render(content_area, buf);
+        if let Some(hint_area) = hint_area {
+            Line::from("[Up/Down] scroll   [Enter/Esc] close").render(hint_area, buf);
+        }
     }
 
     fn height(&self, _columns: u16) -> u16 {
-        min(self.height.saturating_sub(1), self.lines.len() as u16)
+        if self.needs_scroll() {
+            self.height.saturating_sub(1)
+        } else {
+            self.lines.len() as u16
+        }
     }
 
     fn get_metadata(&self) -> SceneSwitch {

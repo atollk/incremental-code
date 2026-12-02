@@ -36,6 +36,8 @@ pub struct EphemeralGameState {
     pub upgrade_tree_selected: Vec<usize>,
     /// Submitted terminal command history, restored on scene re-entry.
     pub terminal_history: Vec<String>,
+    /// Rendered terminal output, restored on scene re-entry.
+    pub terminal_output: Vec<ratatui::buffer::Buffer>,
     /// Resource gained for one program run
     pub compiled_program_stats: Option<(Resources, Duration)>,
 }
