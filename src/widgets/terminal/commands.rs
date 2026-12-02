@@ -90,6 +90,50 @@ impl<Meta> RunningCommand<Meta> for EchoedCommand<Meta> {
     }
 }
 
+/// Shows a previously rendered buffer as static output and finishes immediately.
+pub struct StaticBufferCmd {
+    buffer: Buffer,
+}
+
+impl StaticBufferCmd {
+    /// Creates a `StaticBufferCmd` that replays `buffer`.
+    pub fn new(buffer: Buffer) -> StaticBufferCmd {
+        StaticBufferCmd { buffer }
+    }
+}
+
+impl<Meta: Default> RunningCommand<Meta> for StaticBufferCmd {
+    fn is_done(&self) -> bool {
+        true
+    }
+
+    fn update(&mut self, _events: &[Event], _time_delta: Duration) {}
+
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        let width = area.width.min(self.buffer.area.width);
+        let height = area.height.min(self.buffer.area.height);
+        for y in 0..height {
+            for x in 0..width {
+                if let Some(cell) = self
+                    .buffer
+                    .cell((self.buffer.area.x + x, self.buffer.area.y + y))
+                    && let Some(target) = buf.cell_mut((area.x + x, area.y + y))
+                {
+                    *target = cell.clone();
+                }
+            }
+        }
+    }
+
+    fn height(&self, _columns: u16) -> u16 {
+        self.buffer.area.height
+    }
+
+    fn get_metadata(&self) -> Meta {
+        Meta::default()
+    }
+}
+
 /// Shows a paragraph of text and finishes immediately.
 pub struct ParagraphCmd<'a> {
     paragraph: Paragraph<'a>,
@@ -184,6 +228,13 @@ impl<Meta, C1: RunningCommand<Meta> + ?Sized, C2: RunningCommand<Meta> + ?Sized>
         if let ChainCmd2nd::Constructed(second_command) = &self.second_command {
             if self.keep_rendering_first_command {
                 let first_height = self.first_command.height(area.width);
+                self.first_command.render(
+                    Rect {
+                        height: first_height.min(area.height),
+                        ..area
+                    },
+                    buf,
+                );
                 let second_area = Rect {
                     y: area.y + first_height,
                     height: area.height.saturating_sub(first_height),

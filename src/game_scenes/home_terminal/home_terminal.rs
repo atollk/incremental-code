@@ -14,6 +14,7 @@ pub struct HomeTerminalScene {
     terminal_widget: TerminalWidget<SceneSwitch>,
     autocomplete_cycle: Option<(String, usize)>,
     pub(crate) height: u16,
+    width: u16,
 }
 
 impl Default for HomeTerminalScene {
@@ -27,10 +28,13 @@ impl HomeTerminalScene {
         let mut terminal_widget = TerminalWidget::new();
         let history = with_game_state(|gs| gs.ephemeral.terminal_history.clone());
         terminal_widget.set_input_history(history);
+        let output = with_game_state_mut(|gs| std::mem::take(&mut gs.ephemeral.terminal_output));
+        terminal_widget.restore_output(output);
         HomeTerminalScene {
             terminal_widget,
             autocomplete_cycle: None,
             height: 0,
+            width: 0,
         }
     }
 
@@ -85,6 +89,7 @@ impl HomeTerminalScene {
 impl Scene for HomeTerminalScene {
     fn frame(&mut self, events: &[Event], frame: &mut Frame, time_delta: Duration) -> SceneSwitch {
         self.height = frame.area().height;
+        self.width = frame.area().width;
 
         // Execute command
         let cmd = self.terminal_widget.update(events, time_delta);
@@ -118,10 +123,16 @@ impl Scene for HomeTerminalScene {
         frame.render_widget(&self.terminal_widget, content_area);
 
         // Switch scene
-        if let Some(cmd) = &self.terminal_widget.running {
+        let switch = if let Some(cmd) = &self.terminal_widget.running {
             cmd.get_metadata()
         } else {
             SceneSwitch::NoSwitch
+        };
+        if !matches!(switch, SceneSwitch::NoSwitch) {
+            // Keep the console output so it is still there when returning to this scene.
+            let output = self.terminal_widget.snapshot_output(self.width);
+            with_game_state_mut(|gs| gs.ephemeral.terminal_output = output);
         }
+        switch
     }
 }

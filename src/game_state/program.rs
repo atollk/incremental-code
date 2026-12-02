@@ -227,8 +227,13 @@ impl CompiledProgram {
             }
         }
 
-        Duration::try_from_secs_f64(instructions_duration_sum).unwrap_or_else(|_| Duration::MAX)
-            + Duration::try_from_secs_f64(sleep_duration_sum).unwrap_or_else(|_| Duration::MAX)
+        let instructions_duration_sum = Duration::try_from_secs_f64(instructions_duration_sum)
+            .unwrap_or_else(|_| Duration::MAX);
+        let sleep_duration_sum =
+            Duration::try_from_secs_f64(sleep_duration_sum).unwrap_or_else(|_| Duration::MAX);
+        instructions_duration_sum
+            .checked_add(sleep_duration_sum)
+            .unwrap_or(Duration::MAX)
     }
 
     pub fn resource_gain(&self, upgrades: &Upgrades) -> Resources {

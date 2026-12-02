@@ -59,14 +59,14 @@ fn run_cmd_inner() -> Box<dyn RunningCommand<SceneSwitch>> {
                     let mut text = format!("Gained {}", resource_gain.fmt_oneline());
                     if let Some(Ok(program)) = &game_state.compiled_program {
                         let instructions: u64 = program.instruction_counts.iter().flatten().sum();
-                        text += &format!("\nInstructions executed: {instructions}");
+                        text += &format!("\nInstructions executed: {instructions:e}");
                         if game_state.upgrades.unlock_sleep.value() {
                             let sleep_sum: f64 = program.sleep_calls.iter().sum();
-                            text += &format!("\nTotal sleep: {sleep_sum}s");
+                            text += &format!("\nTotal sleep: {sleep_sum:e}s");
                         }
                         if game_state.upgrades.unlock_print.value() {
                             text += &format!(
-                                "\nLongest print: {} chars",
+                                "\nLongest print: {:e} chars",
                                 program.print_len.unwrap_or(0.)
                             );
                         }

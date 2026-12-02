@@ -44,7 +44,7 @@ pub struct BeamtermCoreBackendSuite {}
 
 impl BeamtermCoreBackendSuite {
     fn get_window_state(event_loop: &ActiveEventLoop) -> WindowState {
-        let builder = GlWindowBuilder::new(event_loop, "ratbeam demo", (1280, 800));
+        let builder = GlWindowBuilder::new(event_loop, "Busy Beaver Game", (1280, 800));
         let (win, gl_raw) = builder.build();
         let gl = Rc::new(gl_raw);
         let gl_state = GlState::new(&gl);

@@ -1,4 +1,4 @@
-use super::commands::{EchoedCommand, RunningCommand};
+use super::commands::{EchoedCommand, RunningCommand, StaticBufferCmd};
 use crate::backend::events::Event;
 use crate::backend::input::{KeyCode, KeyEventKind, KeyModifiers};
 use crate::widgets::blinking_cursor::BlinkingCursor;
@@ -62,6 +62,32 @@ impl<Meta: 'static> TerminalWidget<Meta> {
     /// Replace the command history (e.g. restored from persistent state).
     pub fn set_input_history(&mut self, history: Vec<String>) {
         self.input_history = history;
+    }
+
+    /// Renders every completed and running command at `width` into one buffer each, oldest first.
+    pub fn snapshot_output(&self, width: u16) -> Vec<Buffer> {
+        self.history
+            .iter()
+            .chain(&self.running)
+            .map(|cmd| {
+                let area = Rect::new(0, 0, width, cmd.height(width));
+                let mut buf = Buffer::empty(area);
+                cmd.render(area, &mut buf);
+                buf
+            })
+            .collect()
+    }
+
+    /// Restores previously snapshotted output (see [`snapshot_output`](Self::snapshot_output)).
+    pub fn restore_output(&mut self, snapshots: Vec<Buffer>)
+    where
+        Meta: Default,
+    {
+        self.history.extend(
+            snapshots
+                .into_iter()
+                .map(|b| Box::new(StaticBufferCmd::new(b)) as Box<dyn RunningCommand<Meta>>),
+        );
     }
 
     /// Register a command to run, wrapping it with a prompt-echo line.
