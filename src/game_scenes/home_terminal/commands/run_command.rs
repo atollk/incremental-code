@@ -135,7 +135,7 @@ impl RunCmd {
         let mut throbber_state = RefCell::new(throbber_widgets_tui::ThrobberState::default());
         throbber_state
             .get_mut()
-            .calc_step(rand::random_range(0..Self::THROBBER_SET.symbols.len()) as i8);
+            .calc_step(rand::random_range(1..=Self::THROBBER_SET.symbols.len()) as i8);
         RunCmd {
             active_duration: Duration::from_millis(0),
             completion_duration: duration,
