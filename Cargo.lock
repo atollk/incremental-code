@@ -393,6 +393,7 @@ dependencies = [
  "beamterm-renderer 1.0.0",
  "bitflags 2.11.1",
  "cached",
+ "console_error_panic_hook",
  "console_log",
  "crossterm",
  "derive_more",

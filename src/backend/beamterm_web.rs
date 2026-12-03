@@ -88,6 +88,7 @@ impl BackendSuite<BackendType, StorageType> for RatzillaBackendSuite {
     }
 
     fn init_logging(&self) -> anyhow::Result<()> {
+        console_error_panic_hook::set_once();
         console_log::init_with_level(log::Level::Debug).map_err(|e| anyhow::anyhow!(e))
     }
 }
